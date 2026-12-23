@@ -1,6 +1,6 @@
 <!doctype html><html lang="it"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dov’è il cane</title>
+<title>Dov’è il mio cane</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icona.png">
 <meta name="theme-color" content="#111111">
 <style>
@@ -20,7 +20,39 @@ button[aria-pressed=true]{background:var(--f);color:var(--b)}button:disabled{opa
 <input id="pw" type="password" placeholder="Password" autocomplete="current-password" required>
 <button>Entra</button><p id="err"></p></form>
 <main id="app"><div id="box" aria-live="polite"><h1 id="stato">…</h1><p id="info">Collegamento in corso</p></div>
-<button id="casa" disabled>DENTRO CASA</button><button id="giardino" disabled>IN GIARDINO</button></main>
+<button id="casa" disabled>DENTRO CASA</button><button id="giardino" disabled>IN GIARDINO</button><button id="cambiaPassword" type="button">
+  MODIFICA PASSWORD
+</button></main>
+<form id="formPassword" hidden>
+  <h2>Modifica password</h2>
+
+  <input id="pwAttuale"
+    type="password"
+    placeholder="Password attuale"
+    autocomplete="current-password"
+    required>
+
+  <input id="pwNuova"
+    type="password"
+    placeholder="Nuova password"
+    autocomplete="new-password"
+    minlength="6"
+    required>
+
+  <input id="pwConferma"
+    type="password"
+    placeholder="Conferma nuova password"
+    autocomplete="new-password"
+    minlength="6"
+    required>
+
+  <button type="submit">CONFERMA</button>
+  <button type="button" id="annullaPassword">
+    ANNULLA
+  </button>
+
+  <p id="msgPassword" role="status"></p>
+</form>
 <script type="module">
 const V='https://www.gstatic.com/firebasejs/13.4.0/firebase-';
 // >>> INCOLLA QUI la configurazione del TUO progetto Firebase (deve contenere databaseURL)
