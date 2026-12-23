@@ -14,46 +14,35 @@ h1{margin:0;font-size:2.2rem}
 button,input{font:inherit;padding:14px;border:3px solid var(--f);border-radius:14px;background:var(--b);color:var(--f)}
 main button{font-size:1.4rem;font-weight:700;min-height:100px}
 button[aria-pressed=true]{background:var(--f);color:var(--b)}button:disabled{opacity:.4}
+.link-btn{border:none;text-decoration:underline;padding:8px;cursor:pointer;font-size:1rem}
 </style></head><body>
-<form id="login" hidden><h1>Dov’è il cane</h1>
-<input id="email" type="email" placeholder="Email famiglia" autocomplete="username" required>
-<input id="pw" type="password" placeholder="Password" autocomplete="current-password" required>
-<button>Entra</button><p id="err"></p></form>
-<main id="app"><div id="box" aria-live="polite"><h1 id="stato">…</h1><p id="info">Collegamento in corso</p></div>
-<button id="casa" disabled>DENTRO CASA</button>
-<button id="giardino" disabled>IN GIARDINO</button>
-<button id="cambiaPassword" type="button">MODIFICA PASSWORD</button>
+
+<form id="login" hidden>
+  <h1>Dov’è il cane</h1>
+  <input id="email" type="email" placeholder="Email famiglia" autocomplete="username" required>
+  <input id="pw" type="password" placeholder="Password" autocomplete="current-password" required>
+  <button type="submit">Entra</button>
+  <button type="button" id="pwDimenticata" class="link-btn">Password dimenticata?</button>
+  <p id="err" role="status"></p>
+</form>
+
+<main id="app">
+  <div id="box" aria-live="polite"><h1 id="stato">…</h1><p id="info">Collegamento in corso</p></div>
+  <button id="casa" disabled>DENTRO CASA</button>
+  <button id="giardino" disabled>IN GIARDINO</button>
+  <button id="cambiaPassword" type="button">MODIFICA PASSWORD</button>
 </main>
+
 <form id="formPassword" hidden>
   <h2>Modifica password</h2>
-
-  <input id="pwAttuale"
-    type="password"
-    placeholder="Password attuale"
-    autocomplete="current-password"
-    required>
-
-  <input id="pwNuova"
-    type="password"
-    placeholder="Nuova password"
-    autocomplete="new-password"
-    minlength="6"
-    required>
-
-  <input id="pwConferma"
-    type="password"
-    placeholder="Conferma nuova password"
-    autocomplete="new-password"
-    minlength="6"
-    required>
-
+  <input id="pwAttuale" type="password" placeholder="Password attuale" autocomplete="current-password" required>
+  <input id="pwNuova" type="password" placeholder="Nuova password" autocomplete="new-password" minlength="6" required>
+  <input id="pwConferma" type="password" placeholder="Conferma nuova password" autocomplete="new-password" minlength="6" required>
   <button type="submit">CONFERMA</button>
-  <button type="button" id="annullaPassword">
-    ANNULLA
-  </button>
-
+  <button type="button" id="annullaPassword">ANNULLA</button>
   <p id="msgPassword" role="status"></p>
 </form>
+
 <script type="module">
 const V='https://www.gstatic.com/firebasejs/13.4.0/firebase-';
 // >>> INCOLLA QUI la configurazione del TUO progetto Firebase (deve contenere databaseURL)
@@ -61,99 +50,110 @@ const firebaseConfig={apiKey:"AIzaSyAJADIO_6XjcxzifKtdX3NwgOv6jA8lX_c",authDomai
 // <<<
 const UN_ORA=3600000,nomi={casa:'DENTRO CASA',giardino:'IN GIARDINO'},$=i=>document.getElementById(i);
 try{
-const {initializeApp}=await import(V+'app.js');
-const A=await import(V+'auth.js'),D=await import(V+'database.js');
-  // MODIFICA PASSWORD
-$('cambiaPassword').onclick=()=>{
-  $('formPassword').hidden=false;
-  $('app').hidden=true;
-};
+  const {initializeApp}=await import(V+'app.js');
+  const A=await import(V+'auth.js'),D=await import(V+'database.js');
+  const app=initializeApp(firebaseConfig),auth=A.getAuth(app),db=D.getDatabase(app),ref=D.ref(db,'cane');
+  let dato=null,letto=false,online=false,scarto=0,stop=null;
 
-$('annullaPassword').onclick=()=>{
-  $('formPassword').reset();
-  $('msgPassword').textContent='';
-  $('formPassword').hidden=true;
-  $('app').hidden=false;
-};
-
-$('formPassword').onsubmit=async e=>{
-  e.preventDefault();
-
-  const attuale=$('pwAttuale').value;
-  const nuova=$('pwNuova').value;
-  const conferma=$('pwConferma').value;
-  const msg=$('msgPassword');
-
-  msg.textContent='';
-
-  if(nuova!==conferma){
-    msg.textContent='Le nuove password non coincidono';
-    return;
+  function mostra(errore){
+    const ok=online&&letto&&navigator.onLine;
+    const eta=dato?Date.now()+scarto-dato.quando:0;
+    const vecchio=ok&&dato&&eta>=UN_ORA;
+    const luogo=ok&&dato&&!vecchio?dato.luogo:null;
+    const ora=dato?new Date(dato.quando).toLocaleString('it-IT',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}):'';
+    $('box').className=vecchio?'avviso':'';
+    $('stato').textContent=vecchio?'È passata un’ora, chiedi conferma al gruppo Family':nomi[luogo]||'DA VERIFICARE';
+    $('info').textContent=errore||(!ok?'Nessun collegamento: controlla di persona':!dato?'Nessuna segnalazione':(vecchio?'Ultima segnalazione: '+nomi[dato.luogo]+', ':'Segnalato il ')+ora);
+    for(const k in nomi){$(k).setAttribute('aria-pressed',k===luogo);$(k).disabled=!ok}
   }
 
-  if(nuova.length<6){
-    msg.textContent='La password deve contenere almeno 6 caratteri';
-    return;
-  }
+  D.onValue(D.ref(db,'.info/serverTimeOffset'),s=>{scarto=s.val()||0});
+  D.onValue(D.ref(db,'.info/connected'),s=>{online=s.val()===true;mostra()});
 
-  try{
-    const utente=auth.currentUser;
+  A.onAuthStateChanged(auth,u=>{
+    $('login').hidden=!!u;
+    $('app').hidden=!u;
+    $('formPassword').hidden=true;
+    if(stop){stop();stop=null}
+    dato=null;letto=false;
+    if(u)stop=D.onValue(ref,s=>{dato=s.val();letto=true;mostra()},()=>mostra('Accesso negato: controlla le regole'));
+  });
 
-    if(!utente || !utente.email){
-      throw new Error('Sessione non valida');
+  // LOGIN
+  $('login').onsubmit=async e=>{
+    e.preventDefault();
+    $('err').textContent='';
+    try{
+      await A.signInWithEmailAndPassword(auth,$('email').value.trim(),$('pw').value);
+    }catch{
+      $('err').textContent='Accesso non riuscito: controlla email e password.';
     }
+  };
 
-    const credenziale=A.EmailAuthProvider.credential(
-      utente.email,attuale
-    );
+  // PASSWORD DIMENTICATA
+  $('pwDimenticata').onclick=async()=>{
+    const email=$('email').value.trim();
+    if(!email){
+      $('err').textContent='Inserisci prima la tua email nel campo sopra.';
+      $('email').focus();
+      return;
+    }
+    try{
+      await A.sendPasswordResetEmail(auth,email);
+      $('err').textContent='Email di ripristino inviata! Controlla la posta (anche in Spam).';
+    }catch(err){
+      $('err').textContent=err.code==='auth/invalid-email'
+        ?'Indirizzo email non valido.'
+        :'Errore durante l’invio dell’email di ripristino.';
+    }
+  };
 
-    await A.reauthenticateWithCredential(
-      utente,credenziale
-    );
-
-    await A.updatePassword(utente,nuova);
-
-    msg.textContent='Password modificata correttamente';
+  // MODIFICA PASSWORD (da utente loggato)
+  $('cambiaPassword').onclick=()=>{
+    $('app').hidden=true;
+    $('formPassword').hidden=false;
+    $('msgPassword').textContent='';
     $('formPassword').reset();
+  };
 
-  }catch(e){
-    if(e.code==='auth/wrong-password' ||
-       e.code==='auth/invalid-credential'){
-      msg.textContent='La password attuale non è corretta';
-    }else if(e.code==='auth/weak-password'){
-      msg.textContent='Password troppo debole';
-    }else if(e.code==='auth/too-many-requests'){
-      msg.textContent='Troppi tentativi. Riprova più tardi';
-    }else{
-      msg.textContent='Errore: impossibile modificare la password';
+  $('annullaPassword').onclick=()=>{
+    $('formPassword').hidden=true;
+    $('app').hidden=false;
+    $('msgPassword').textContent='';
+  };
+
+  $('formPassword').onsubmit=async e=>{
+    e.preventDefault();
+    const attuale=$('pwAttuale').value;
+    const nuova=$('pwNuova').value;
+    const conferma=$('pwConferma').value;
+    const msg=$('msgPassword');
+
+    if(nuova!==conferma){
+      msg.textContent='Le nuove password non coincidono.';
+      return;
     }
-  }
-};
-const app=initializeApp(firebaseConfig),auth=A.getAuth(app),db=D.getDatabase(app),ref=D.ref(db,'cane');
-let dato=null,letto=false,online=false,scarto=0,stop=null;
-function mostra(errore){
-  const ok=online&&letto&&navigator.onLine;
-  const eta=dato?Date.now()+scarto-dato.quando:0;
-  const vecchio=ok&&dato&&eta>=UN_ORA;
-  const luogo=ok&&dato&&!vecchio?dato.luogo:null;
-  const ora=dato?new Date(dato.quando).toLocaleString('it-IT',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}):'';
-  $('box').className=vecchio?'avviso':'';
-  $('stato').textContent=vecchio?'È passata un’ora, chiedi conferma al gruppo Family':nomi[luogo]||'DA VERIFICARE';
-  $('info').textContent=errore||(!ok?'Nessun collegamento: controlla di persona':!dato?'Nessuna segnalazione':(vecchio?'Ultima segnalazione: '+nomi[dato.luogo]+', ':'Segnalato il ')+ora);
-  for(const k in nomi){$(k).setAttribute('aria-pressed',k===luogo);$(k).disabled=!ok}
-}
-D.onValue(D.ref(db,'.info/serverTimeOffset'),s=>{scarto=s.val()||0});
-D.onValue(D.ref(db,'.info/connected'),s=>{online=s.val()===true;mostra()});
-A.onAuthStateChanged(auth,u=>{
-  $('login').hidden=!!u;$('app').hidden=!u;
-  if(stop){stop();stop=null}dato=null;letto=false;
-  if(u)stop=D.onValue(ref,s=>{dato=s.val();letto=true;mostra()},()=>mostra('Accesso negato: controlla le regole'));
-});
-$('login').onsubmit=async e=>{e.preventDefault();$('err').textContent='';
-  try{await A.signInWithEmailAndPassword(auth,$('email').value,$('pw').value)}catch{$('err').textContent='Accesso non riuscito'}};
-for(const k in nomi)$(k).onclick=()=>D.set(ref,{luogo:k,quando:D.serverTimestamp()}).catch(()=>mostra('NON salvato'));
-setInterval(mostra,10000);
-addEventListener('online',()=>mostra());addEventListener('offline',()=>mostra());
-document.addEventListener('visibilitychange',()=>mostra());
+    const user=auth.currentUser;
+    if(!user||!user.email){
+      msg.textContent='Utente non autenticato.';
+      return;
+    }
+    try{
+      const cred=A.EmailAuthProvider.credential(user.email,attuale);
+      await A.reauthenticateWithCredential(user,cred);
+      await A.updatePassword(user,nuova);
+      msg.textContent='Password aggiornata con successo!';
+      $('formPassword').reset();
+    }catch(err){
+      msg.textContent=(err.code==='auth/wrong-password'||err.code==='auth/invalid-credential')
+        ?'Password attuale errata.'
+        :'Impossibile aggiornare la password: '+(err.message||'riprova più tardi.');
+    }
+  };
+
+  for(const k in nomi)$(k).onclick=()=>D.set(ref,{luogo:k,quando:D.serverTimestamp()}).catch(()=>mostra('NON salvato'));
+  setInterval(mostra,10000);
+  addEventListener('online',()=>mostra());addEventListener('offline',()=>mostra());
+  document.addEventListener('visibilitychange',()=>mostra());
 }catch(e){$('stato').textContent='DA VERIFICARE';$('info').textContent='App non configurata o non collegata'}
 </script></body></html>
