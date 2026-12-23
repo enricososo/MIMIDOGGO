@@ -20,7 +20,10 @@ button[aria-pressed=true]{background:var(--f);color:var(--b)}button:disabled{opa
 <input id="pw" type="password" placeholder="Password" autocomplete="current-password" required>
 <button>Entra</button><p id="err"></p></form>
 <main id="app"><div id="box" aria-live="polite"><h1 id="stato">…</h1><p id="info">Collegamento in corso</p></div>
-<button id="casa" disabled>DENTRO CASA</button><button id="giardino" disabled>IN GIARDINO</button><button id="cambiaPassword" type="button">MODIFICA PASSWORD</button></main>
+<button id="casa" disabled>DENTRO CASA</button>
+<button id="giardino" disabled>IN GIARDINO</button>
+<button id="cambiaPassword" type="button">MODIFICA PASSWORD</button>
+</main>
 <form id="formPassword" hidden>
   <h2>Modifica password</h2>
 
@@ -60,6 +63,72 @@ const UN_ORA=3600000,nomi={casa:'DENTRO CASA',giardino:'IN GIARDINO'},$=i=>docum
 try{
 const {initializeApp}=await import(V+'app.js');
 const A=await import(V+'auth.js'),D=await import(V+'database.js');
+  // MODIFICA PASSWORD
+$('cambiaPassword').onclick=()=>{
+  $('formPassword').hidden=false;
+  $('app').hidden=true;
+};
+
+$('annullaPassword').onclick=()=>{
+  $('formPassword').reset();
+  $('msgPassword').textContent='';
+  $('formPassword').hidden=true;
+  $('app').hidden=false;
+};
+
+$('formPassword').onsubmit=async e=>{
+  e.preventDefault();
+
+  const attuale=$('pwAttuale').value;
+  const nuova=$('pwNuova').value;
+  const conferma=$('pwConferma').value;
+  const msg=$('msgPassword');
+
+  msg.textContent='';
+
+  if(nuova!==conferma){
+    msg.textContent='Le nuove password non coincidono';
+    return;
+  }
+
+  if(nuova.length<6){
+    msg.textContent='La password deve contenere almeno 6 caratteri';
+    return;
+  }
+
+  try{
+    const utente=auth.currentUser;
+
+    if(!utente || !utente.email){
+      throw new Error('Sessione non valida');
+    }
+
+    const credenziale=A.EmailAuthProvider.credential(
+      utente.email,attuale
+    );
+
+    await A.reauthenticateWithCredential(
+      utente,credenziale
+    );
+
+    await A.updatePassword(utente,nuova);
+
+    msg.textContent='Password modificata correttamente';
+    $('formPassword').reset();
+
+  }catch(e){
+    if(e.code==='auth/wrong-password' ||
+       e.code==='auth/invalid-credential'){
+      msg.textContent='La password attuale non è corretta';
+    }else if(e.code==='auth/weak-password'){
+      msg.textContent='Password troppo debole';
+    }else if(e.code==='auth/too-many-requests'){
+      msg.textContent='Troppi tentativi. Riprova più tardi';
+    }else{
+      msg.textContent='Errore: impossibile modificare la password';
+    }
+  }
+};
 const app=initializeApp(firebaseConfig),auth=A.getAuth(app),db=D.getDatabase(app),ref=D.ref(db,'cane');
 let dato=null,letto=false,online=false,scarto=0,stop=null;
 function mostra(errore){
