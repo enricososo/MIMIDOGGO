@@ -1,0 +1,60 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dov’è il cane</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icona.png">
+<meta name="theme-color" content="#111111">
+<style>
+:root{--b:#fff;--f:#111}@media(prefers-color-scheme:dark){:root{--b:#111;--f:#f4f4f4}}
+*{box-sizing:border-box}body{margin:0;background:var(--b);color:var(--f);font-family:system-ui,sans-serif;text-align:center}
+main,form{max-width:440px;margin:auto;padding:24px;display:flex;flex-direction:column;gap:16px}
+[hidden]{display:none!important}
+#box{min-height:40vh;display:flex;flex-direction:column;justify-content:center;gap:12px}
+#box.avviso{border:6px dashed var(--f);border-radius:16px;padding:12px}
+h1{margin:0;font-size:2.2rem}
+button,input{font:inherit;padding:14px;border:3px solid var(--f);border-radius:14px;background:var(--b);color:var(--f)}
+main button{font-size:1.4rem;font-weight:700;min-height:100px}
+button[aria-pressed=true]{background:var(--f);color:var(--b)}button:disabled{opacity:.4}
+</style></head><body>
+<form id="login" hidden><h1>Dov’è il cane</h1>
+<input id="email" type="email" placeholder="Email famiglia" autocomplete="username" required>
+<input id="pw" type="password" placeholder="Password" autocomplete="current-password" required>
+<button>Entra</button><p id="err"></p></form>
+<main id="app"><div id="box" aria-live="polite"><h1 id="stato">…</h1><p id="info">Collegamento in corso</p></div>
+<button id="casa" disabled>DENTRO CASA</button><button id="giardino" disabled>IN GIARDINO</button></main>
+<script type="module">
+const V='https://www.gstatic.com/firebasejs/13.4.0/firebase-';
+// >>> INCOLLA QUI la configurazione del TUO progetto Firebase (deve contenere databaseURL)
+const firebaseConfig={apiKey:"AIzaSyAJADIO_6XjcxzifKtdX3NwgOv6jA8lX_c",authDomain:"mimidog-5cbcf.firebaseapp.com",databaseURL:"https://mimidog-5cbcf-default-rtdb.europe-west1.firebasedatabase.app",projectId:"mimidog-5cbcf",appId:"1:839347524792:web:fc104374076a3a02d3d04d"};
+// <<<
+const UN_ORA=3600000,nomi={casa:'DENTRO CASA',giardino:'IN GIARDINO'},$=i=>document.getElementById(i);
+try{
+const {initializeApp}=await import(V+'app.js');
+const A=await import(V+'auth.js'),D=await import(V+'database.js');
+const app=initializeApp(firebaseConfig),auth=A.getAuth(app),db=D.getDatabase(app),ref=D.ref(db,'cane');
+let dato=null,letto=false,online=false,scarto=0,stop=null;
+function mostra(errore){
+  const ok=online&&letto&&navigator.onLine;
+  const eta=dato?Date.now()+scarto-dato.quando:0;
+  const vecchio=ok&&dato&&eta>=UN_ORA;
+  const luogo=ok&&dato&&!vecchio?dato.luogo:null;
+  const ora=dato?new Date(dato.quando).toLocaleString('it-IT',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}):'';
+  $('box').className=vecchio?'avviso':'';
+  $('stato').textContent=vecchio?'È passata un’ora, chiedi conferma al gruppo Family':nomi[luogo]||'DA VERIFICARE';
+  $('info').textContent=errore||(!ok?'Nessun collegamento: controlla di persona':!dato?'Nessuna segnalazione':(vecchio?'Ultima segnalazione: '+nomi[dato.luogo]+', ':'Segnalato il ')+ora);
+  for(const k in nomi){$(k).setAttribute('aria-pressed',k===luogo);$(k).disabled=!ok}
+}
+D.onValue(D.ref(db,'.info/serverTimeOffset'),s=>{scarto=s.val()||0});
+D.onValue(D.ref(db,'.info/connected'),s=>{online=s.val()===true;mostra()});
+A.onAuthStateChanged(auth,u=>{
+  $('login').hidden=!!u;$('app').hidden=!u;
+  if(stop){stop();stop=null}dato=null;letto=false;
+  if(u)stop=D.onValue(ref,s=>{dato=s.val();letto=true;mostra()},()=>mostra('Accesso negato: controlla le regole'));
+});
+$('login').onsubmit=async e=>{e.preventDefault();$('err').textContent='';
+  try{await A.signInWithEmailAndPassword(auth,$('email').value,$('pw').value)}catch{$('err').textContent='Accesso non riuscito'}};
+for(const k in nomi)$(k).onclick=()=>D.set(ref,{luogo:k,quando:D.serverTimestamp()}).catch(()=>mostra('NON salvato'));
+setInterval(mostra,10000);
+addEventListener('online',()=>mostra());addEventListener('offline',()=>mostra());
+document.addEventListener('visibilitychange',()=>mostra());
+}catch(e){$('stato').textContent='DA VERIFICARE';$('info').textContent='App non configurata o non collegata'}
+</script></body></html>
