@@ -24,7 +24,7 @@ button[aria-pressed=true]{background:var(--f);color:var(--b)}button:disabled{opa
 </style></head><body>
 
 <form id="login" hidden>
-  <h1>Dov’è il cane</h1>
+  <h1>Dov’è il mio cagnolino?</h1>
   <input id="email" type="email" placeholder="Email famiglia" autocomplete="username" required>
   <input id="pw" type="password" placeholder="Password" autocomplete="current-password" required>
   <button type="submit">Entra</button>
@@ -68,7 +68,7 @@ try{
     const luogo=ok&&dato&&!vecchio?dato.luogo:null;
     const ora=dato?new Date(dato.quando).toLocaleString('it-IT',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}):'';
     $('box').className=vecchio?'avviso':'';
-    $('stato').textContent=vecchio?'È passata un’ora, chiedi conferma al gruppo Family':nomi[luogo]||'DA VERIFICARE';
+    $('stato').textContent=vecchio?'È passata almeno un’ora, chiedi conferma al gruppo Soso Family su Whatsapp':nomi[luogo]||'DA VERIFICARE';
     $('info').textContent=errore||(!ok?'Nessun collegamento: controlla di persona':!dato?'Nessuna segnalazione':(vecchio?'Ultima segnalazione: '+nomi[dato.luogo]+', ':'Segnalato il ')+ora);
     for(const k in nomi){$(k).setAttribute('aria-pressed',k===luogo);$(k).disabled=!ok}
   }
